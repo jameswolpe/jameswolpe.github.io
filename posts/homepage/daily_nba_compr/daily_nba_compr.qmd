@@ -21,19 +21,21 @@ library(rvest)
 library(tidyverse)
 
 Sys.setenv(TZ = "America/New_York")
-# get the current year adding 1 as that is how www.basketball-reference.com denotes the year, it is the year the championship is played in
-current_year <- as.numeric(format(Sys.Date(), "%Y"))
+# Basketball-Reference labels a season by the year the championship is played.
+# October-December belong to the season that ends the following calendar year.
+today <- Sys.Date()
+season_year <- as.integer(format(today, "%Y")) + as.integer(as.integer(format(today, "%m")) >= 10L)
 
-# make the url dynamically oull the year  
-urls <- c(
-  paste0("https://www.basketball-reference.com/leagues/NBA_", current_year, "_games-october.html"),
-  paste0("https://www.basketball-reference.com/leagues/NBA_", current_year, "_games-november.html"),
-  paste0("https://www.basketball-reference.com/leagues/NBA_", current_year, "_games-december.html"),
-  paste0("https://www.basketball-reference.com/leagues/NBA_", current_year, "_games-january.html"),
-  paste0("https://www.basketball-reference.com/leagues/NBA_", current_year, "_games-february.html"),
-  paste0("https://www.basketball-reference.com/leagues/NBA_", current_year, "_games-march.html"),
-  paste0("https://www.basketball-reference.com/leagues/NBA_", current_year, "_games-april.html"),
-  paste0("https://www.basketball-reference.com/leagues/NBA_", current_year, "_games-may.html")
+schedule_months <- c(
+  "october", "november", "december", "january",
+  "february", "march", "april", "may"
+)
+urls <- paste0(
+  "https://www.basketball-reference.com/leagues/NBA_",
+  season_year,
+  "_games-",
+  schedule_months,
+  ".html"
 )
 
 # Initialize an empty list to store DataFrames
@@ -54,8 +56,12 @@ for (url in urls) {
   })
 }
 
+if (length(dfs) == 0) {
+  stop("No NBA schedule tables were scraped for the ", season_year, " season.")
+}
+
 # Combine the DataFrames into one
-nba_df <- do.call(rbind, dfs)
+nba_df <- dplyr::bind_rows(dfs)
 rownames(nba_df) <- NULL
 
 #nba_df <- nba_df[1:1230, ]
@@ -175,12 +181,13 @@ individual_games_list_3 <- create_pairs(output_table_3, individual_games_list_3)
 
 # This has 
 loli_plot <- function(individual_games_list, i) {
-  ggplot(individual_games_list[[i]], aes(x = Team[2], y = `Win Prob.`[2])) +
+  plot_row <- individual_games_list[[i]][2, , drop = FALSE]
+  ggplot(plot_row, aes(x = Team, y = `Win Prob.`)) +
   geom_point(size = 2) +
   geom_errorbar(aes(ymin = h_l_bound, ymax = h_u_bound)) +
   labs(x = NULL,
        y = 'Win Prob.',
-       title = paste0(individual_games_list[[i]]$Team[2], " Win Probability")) +
+       title = paste0(plot_row$Team, " Win Probability")) +
   scale_y_continuous(
     labels = scales::percent_format(scale = 100),
     limits = c(0, 1)
@@ -541,7 +548,7 @@ if (15 <= length(individual_games_list_3)){
 ---
 
 
-Data retrieved from [Basketball Reference](https://www.basketball-reference.com/leagues/NBA_2024_games.html).
+Data retrieved from [Basketball Reference](`r paste0("https://www.basketball-reference.com/leagues/NBA_", season_year, "_games.html")`).
 Code used to fit the model:
 
 ```{r, eval=FALSE}

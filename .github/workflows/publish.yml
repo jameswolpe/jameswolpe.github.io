@@ -9,7 +9,9 @@ name: Quarto Publish
 
 jobs:
   build-deploy:
-    runs-on: ubuntu-latest
+    # Pin Ubuntu 24.04: ubuntu-latest moved to 26.04, where renv tries to
+    # compile lockfile packages such as readxl from source and fails on gcc 15.
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -21,10 +23,8 @@ jobs:
         with:
           r-version: '4.4.2'
 
-      - name: Install Required R Packages
-        run: |
-          Rscript -e "install.packages(c('rmarkdown', 'knitr', 'tidyverse'))"
-          Rscript -e "renv::restore()"
+      - name: Restore R packages
+        run: Rscript -e "renv::restore()"
 
       - name: Set up Quarto
         uses: quarto-dev/quarto-actions/setup@v2
